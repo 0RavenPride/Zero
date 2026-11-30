@@ -1,4 +1,42 @@
 name: Build Zero APK
-
-on:
-  workflow_dispatch:
+on: workflow_dispatch
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      OFFGRID_NATIVE_JOBS: '3'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - name: Aplicar patches do Zero
+        run: |
+          python3 apply_zero.py .
+          python3 install_shared.py .
+          grep -q withZeroMemory src/screens/ChatScreen/useChatGenerationActions.ts || (echo "PATCH NAO ENCAIXOU: o repo mudou" && exit 1)
+      - name: Instalar dependencias
+        run: npm install --no-audit --no-fund
+      - name: Compilar APK (arm64)
+        working-directory: android
+        run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon --stacktrace 2>&1 | tee ../build.log
+      - name: Guardar log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+      - name: Guardar APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Zero-apk
+          path: android/app/build/outputs/apk/release/*.apk
+          
