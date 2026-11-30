@@ -1,2 +1,4 @@
+name: Build Zero APK
+
 on:
-workflow_dispatch
+  workflow_dispatch:
